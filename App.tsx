@@ -143,11 +143,13 @@ function buildAIHeaders(geminiKey: string, openaiKey: string, claudeKey: string,
   };
 }
 
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
 async function apiExplain(
   topic: string, level: string, language: string,
   geminiKey: string, openaiKey: string, claudeKey: string, preferredModel: AIProvider
 ): Promise<{ explanation: string; provider: string }> {
-  const res = await fetch('/api/explain', {
+  const res = await fetch(`${API_BASE}/api/explain`, {
     method: 'POST',
     headers: buildAIHeaders(geminiKey, openaiKey, claudeKey, preferredModel),
     body: JSON.stringify({ topic, level, language }),
@@ -161,7 +163,7 @@ async function apiGenerateVoice(
   text: string, language: string, murfKey: string
 ): Promise<string> {
   const voiceId = MURF_VOICE_MAP[language] || 'en-US-natalie';
-  const res = await fetch('/api/generate-voice', {
+  const res = await fetch(`${API_BASE}/api/generate-voice`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -178,7 +180,7 @@ async function apiGenerateQuiz(
   topic: string, level: string,
   geminiKey: string, openaiKey: string, claudeKey: string, preferredModel: AIProvider
 ): Promise<QuizQuestion[]> {
-  const res = await fetch('/api/generate-quiz', {
+  const res = await fetch(`${API_BASE}/api/generate-quiz`, {
     method: 'POST',
     headers: buildAIHeaders(geminiKey, openaiKey, claudeKey, preferredModel),
     body: JSON.stringify({ topic, level }),

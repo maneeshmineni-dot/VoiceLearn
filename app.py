@@ -31,13 +31,18 @@ load_dotenv()
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.getenv('FLASK_SECRET_KEY', 'dev-secret-key')
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///voicelearn.db'
+db_url = os.getenv('DATABASE_URL', 'sqlite:///voicelearn.db').strip()
+if db_url.startswith('postgres://'):
+    db_url = db_url.replace('postgres://', 'postgresql://', 1)
+app.config['SQLALCHEMY_DATABASE_URI'] = db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-CORS(app, resources={r"/api/*": {"origins": [
-    "http://localhost:3000", "http://127.0.0.1:3000",
-    "http://localhost:5173", "http://127.0.0.1:5173",
-]}})
+cors_origins_raw = os.getenv(
+    'CORS_ORIGINS',
+    'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173',
+).strip()
+cors_origins = '*' if cors_origins_raw == '*' else [o.strip() for o in cors_origins_raw.split(',') if o.strip()]
+CORS(app, resources={r"/api/*": {"origins": cors_origins}})
 db = SQLAlchemy(app)
 
 # ─────────────────────────────────────────────
@@ -106,7 +111,8 @@ def call_gemini(prompt: str, api_key: str) -> str:
     """Call Google Gemini API. Primary provider."""
     import google.generativeai as genai  # type: ignore[import]
     genai.configure(api_key=api_key)
-    model = genai.GenerativeModel('gemini-2.5-flash')
+    model_name = os.getenv('GEMINI_MODEL', 'gemini-3.8-flash')
+    model = genai.GenerativeModel(model_name)
     response = model.generate_content(prompt)
     return str(response.text)
 
@@ -358,9 +364,13 @@ def health():
 # Startup
 # ─────────────────────────────────────────────
 
-if __name__ == '__main__':
-    with app.app_context():
+with app.app_context():
+    try:
         db.create_all()
-        print("✅ SQLite DB initialised (voicelearn.db)")
-        print("📡 AI providers: Gemini (primary) → ChatGPT (alternative) → Claude (premium)")
+    except Exception as e:
+        print(f"Warning: db.create_all() failed: {e}")
+
+if __name__ == '__main__':
+    print("VoiceLearn API starting on port 5000")
+    print("AI providers: Gemini (primary) -> ChatGPT (alternative) -> Claude (premium)")
     app.run(debug=True, port=5000)
