@@ -108,12 +108,14 @@ class QuizQuestion(db.Model):  # type: ignore[misc]
 # ─────────────────────────────────────────────
 
 def call_gemini(prompt: str, api_key: str) -> str:
-    """Call Google Gemini API. Primary provider."""
-    import google.generativeai as genai  # type: ignore[import]
-    genai.configure(api_key=api_key)
+    """Call Google Gemini API via the modern google-genai SDK."""
+    from google import genai  # type: ignore[import]
+    client = genai.Client(api_key=api_key)
     model_name = os.getenv('GEMINI_MODEL', 'gemini-3.8-flash')
-    model = genai.GenerativeModel(model_name)
-    response = model.generate_content(prompt)
+    response = client.models.generate_content(
+        model=model_name,
+        contents=prompt,
+    )
     return str(response.text)
 
 
